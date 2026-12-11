@@ -284,7 +284,6 @@ function send(){
   if (!t) return;
   input.value = '';
   counter.textContent = '0/50'; counter.classList.remove('full');
-  // panel stays open while chatting from it (星布谷地 style); replies play in the scene + log
   setTimeout(()=> sendText(t), 380); // let the viewport restore after keyboard closes so bubbles don't clip
 }
 document.getElementById('sendBtn').addEventListener('click', send);
@@ -304,15 +303,13 @@ function clearBubbles(){
   playerZone.innerHTML = '';
 }
 function openChat(){
-  // left history panel (星布谷地 style): log + input at panel bottom; scene stays visible on the right
+  // left history panel: records ONLY (2026-12-12 user: 历史记录不能聊天) — typing stays in the scene input bar
   clearBubbles();
-  panelSlot.appendChild(inputBar);
   chatPage.classList.add('open');
   const log = document.getElementById('histLog'); log.scrollTop = log.scrollHeight;
 }
 function closeChat(){
   chatPage.classList.remove('open');
-  scene.appendChild(inputBar);
 }
 document.getElementById('histBtn').addEventListener('click', openChat);
 document.getElementById('chatClose').addEventListener('click', closeChat);
