@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>2.5D 视差预览</title>
+<style>
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:#241a12; overflow:hidden; font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif; }
+  #scene { position:relative; width:100%; height:100dvh; overflow:hidden; }
+  .layer { position:absolute; inset:-4%; width:108%; height:108%; object-fit:cover; will-change:transform; }
+  #far { filter:blur(1.2px) brightness(.98); }
+  #mid { }
+  #fg { position:absolute; left:-4%; bottom:-2%; width:108%; height:32%; object-fit:cover; object-position:bottom; will-change:transform; }
+  #charWrap { position:absolute; left:50%; bottom:92px; height:52%; transform:translateX(-50%); will-change:transform; z-index:3; }
+  #char { height:100%; width:auto; display:block; filter:drop-shadow(0 10px 14px rgba(60,30,10,.35)); animation:bob 2.6s ease-in-out infinite; }
+  @keyframes bob { 0%,100%{ transform:translateY(0);} 50%{ transform:translateY(-8px);} }
+  #bubble { position:absolute; top:16px; left:50%; transform:translateX(-50%); background:#fffdf4; color:#26221e;
+            padding:8px 16px; border-radius:16px; font-size:15px; box-shadow:0 3px 8px rgba(50,30,10,.25); z-index:5; white-space:nowrap; }
+  #bar { position:absolute; bottom:14px; left:50%; transform:translateX(-50%); display:flex; gap:8px; z-index:6; }
+  #bar button { border:none; border-radius:999px; padding:10px 18px; font-size:14px; background:rgba(255,253,246,.95); color:#5a4310; cursor:pointer; box-shadow:0 3px 8px rgba(0,0,0,.3); }
+  #bar button.on { background:#ffd94d; }
+  #hint { position:absolute; top:8px; right:12px; color:#fff8ea; font-size:12px; text-shadow:0 1px 3px rgba(0,0,0,.5); z-index:6; }
+</style></head>
+<body>
+<div id="scene">
+  <img class="layer" id="far" src="chat-bg.jpg" alt="">
+  <img class="layer" id="mid" src="chat-bg.jpg" alt="">
+  <div id="charWrap"><img id="char" src="kohaku-front.png" alt=""></div>
+  <img id="fg" src="fg-floor.png" alt="">
+  <div id="bubble">わあ、部屋が立体に見えるね！</div>
+  <div id="hint">滑动手指或倾斜手机看视差</div>
+  <div id="bar">
+    <button id="bNear">近处走</button>
+    <button id="bFar">远处走</button>
+    <button id="bSway" class="on">自动摆动</button>
+  </div>
+</div>
+<script>
+const far=document.getElementById('far'), mid=document.getElementById('mid'), fg=document.getElementById('fg'),
+      charWrap=document.getElementById('charWrap'), charImg=document.getElementById('char'), bubble=document.getElementById('bubble');
+let tx=0, ty=0, cx=0, cy=0, sway=true, t0=performance.now();
+let charX=0, charTargetX=0, depth=0; // depth 0=near 1=far
+function setParallax(x,y){ tx=Math.max(-1,Math.min(1,x)); ty=Math.max(-1,Math.min(1,y)); }
+document.addEventListener('pointermove', e=>{ setParallax((e.clientX/innerWidth-.5)*2,(e.clientY/innerHeight-.5)*2); });
+document.addEventListener('touchmove', e=>{ const t=e.touches[0]; setParallax((t.clientX/innerWidth-.5)*2,(t.clientY/innerHeight-.5)*2); }, {passive:true});
+window.addEventListener('deviceorientation', e=>{ if(e.gamma!=null) setParallax(e.gamma/28, (e.beta-45)/28); });
+function walk(dir){ charTargetX = dir * innerWidth*0.28; charImg.style.transform = dir<0 ? 'scaleX(-1)' : ''; }
+document.getElementById('bNear').addEventListener('click', ()=>{ depth=0; walk(Math.random()<.5?-1:1); bubble.textContent='近くの床を歩いてるよ！'; });
+document.getElementById('bFar').addEventListener('click', ()=>{ depth=1; walk(Math.random()<.5?-1:1); bubble.textContent='奥の窓の近くまで行くね！'; });
+const bSway=document.getElementById('bSway');
+bSway.addEventListener('click', ()=>{ sway=!sway; bSway.classList.toggle('on', sway); });
+function frame(now){
+  if (sway){ const t=(now-t0)/1000; setParallax(Math.sin(t*.5)*.55, Math.sin(t*.34)*.3); }
+  cx += (tx-cx)*.06; cy += (ty-cy)*.06;
+  far.style.transform = `translate(${cx*-7}px, ${cy*-4}px) scale(1.02)`;
+  mid.style.transform = `translate(${cx*-14}px, ${cy*-8}px) scale(1.03)`;
+  fg.style.transform  = `translate(${cx*-26}px, ${cy*-6}px)`;
+  charX += (charTargetX-charX)*.045;
+  const scale = depth? .62 : 1;
+  const baseBottom = depth? 150 : 92;
+  charWrap.style.bottom = baseBottom + 'px';
+  charWrap.style.transform = `translate(calc(-50% + ${charX + cx*-18}px), ${cy*-10}px) scale(${scale})`;
+  charWrap.style.zIndex = depth? 2 : 3; // far: behind foreground strip edge; near: in front of mid
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body></html>
