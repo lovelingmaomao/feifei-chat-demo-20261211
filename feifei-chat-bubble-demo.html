@@ -269,7 +269,9 @@ function feifeiReply(userText, viaRing){
 function sendText(t, skipBubble){
   if (!t || busy) return;
   busy = true;
-  if (skipBubble) logLine(t, 'player'); else addBubble(t, 'player');
+  // 2026-12-12 user decision: player's own bubble is NOT shown in scene (only Feifei's replies);
+  // player text still goes to chat history. Feifei's perk + typing bubble acknowledge the send.
+  logLine(t, 'player');
   perkFeifei();
   // typed chat = conversation only (normal voice reply, no signature lines); the fly-to-mouth演出 belongs to the ring ritual
   feifeiReply(t, skipBubble);
