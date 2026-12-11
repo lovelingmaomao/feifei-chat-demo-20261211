@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>长廊 2D vs 2.5D 对比</title>
+<style>
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:#241a12; overflow:hidden; font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif; }
+  #cv { position:absolute; inset:0; width:100%; height:100dvh; display:block; touch-action:none; }
+  #bar { position:absolute; bottom:14px; left:50%; transform:translateX(-50%); display:flex; gap:8px; z-index:6; flex-wrap:wrap; justify-content:center; }
+  #bar button { border:none; border-radius:999px; padding:10px 18px; font-size:14px; background:rgba(255,253,246,.95); color:#5a4310; cursor:pointer; box-shadow:0 3px 8px rgba(0,0,0,.3); }
+  #bar button.on { background:#ffd94d; }
+  #hint { position:absolute; top:10px; left:50%; transform:translateX(-50%); color:#fff8ea; font-size:13px; text-shadow:0 1px 3px rgba(0,0,0,.6); z-index:6; white-space:nowrap; }
+</style></head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hint">左右拖动移动镜头 · 对比两种模式的空间感</div>
+<div id="bar">
+  <button id="b2d">普通 2D 滚动</button>
+  <button id="b25" class="on">轻档 2.5D</button>
+  <button id="bPan" class="on">自动横移</button>
+</div>
+<script>
+const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+const bg=new Image(); bg.src='chat-bg.jpg';
+let W=0,H=0,DPR=1;
+function resize(){ DPR=Math.min(devicePixelRatio||1,2); W=innerWidth; H=innerHeight; cv.width=W*DPR; cv.height=H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0); }
+addEventListener('resize', resize); resize();
+
+let mode='25';           // '2d' | '25'
+let camX=0, camTarget=0, auto=true, t0=performance.now();
+const WORLD=4200;        // corridor length (px at scale 1)
+const PILLAR_GAP=520;    // pillar spacing
+const WALL_H=.68;        // wall height fraction
+
+let dragging=false, lastX=0;
+cv.addEventListener('pointerdown', e=>{ dragging=true; lastX=e.clientX; auto=false; syncBtns(); });
+addEventListener('pointermove', e=>{ if(!dragging) return; camTarget -= (e.clientX-lastX)*2.2; lastX=e.clientX; });
+addEventListener('pointerup', ()=> dragging=false);
+
+const b2d=document.getElementById('b2d'), b25=document.getElementById('b25'), bPan=document.getElementById('bPan');
+function syncBtns(){ b2d.classList.toggle('on', mode==='2d'); b25.classList.toggle('on', mode==='25'); bPan.classList.toggle('on', auto); }
+b2d.onclick=()=>{ mode='2d'; syncBtns(); };
+b25.onclick=()=>{ mode='25'; syncBtns(); };
+bPan.onclick=()=>{ auto=!auto; syncBtns(); };
+
+function drawWall(rate){
+  // tile the v18 room image as corridor wall panels (upper part of the image)
+  const wallH=H*WALL_H, panelW=wallH*1.9;
+  const off=-((camX*rate)%panelW);
+  for(let x=off-panelW; x<W+panelW; x+=panelW){
+    ctx.drawImage(bg, 0, 0, bg.width, bg.height*.72, x, 0, panelW, wallH);
+  }
+  // ceiling beam
+  ctx.fillStyle='#7a4a22'; ctx.fillRect(0,0,W,H*.055);
+  ctx.fillStyle='#96602f'; ctx.fillRect(0,H*.055,W,3);
+}
+function drawFloor(rate, persp){
+  const y0=H*WALL_H;
+  const g=ctx.createLinearGradient(0,y0,0,H);
+  g.addColorStop(0,'#c9b183'); g.addColorStop(1,'#a8895a');
+  ctx.fillStyle=g; ctx.fillRect(0,y0,W,H-y0);
+  // tatami seams moving with floor rate; perspective: seams converge slightly
+  ctx.strokeStyle='rgba(90,64,30,.45)'; ctx.lineWidth=2;
+  const gap=170, off=-((camX*rate)%gap);
+  for(let x=off-gap; x<W+gap; x+=gap){
+    ctx.beginPath();
+    if(persp){ ctx.moveTo(x+(x-W/2)*.18, y0); ctx.lineTo(x+(x-W/2)*.55, H); }
+    else { ctx.moveTo(x, y0); ctx.lineTo(x, H); }
+    ctx.stroke();
+  }
+  ctx.strokeStyle='rgba(90,64,30,.30)';
+  [.25,.55,.85].forEach(f=>{ ctx.beginPath(); ctx.moveTo(0,y0+(H-y0)*f); ctx.lineTo(W,y0+(H-y0)*f); ctx.stroke(); });
+}
+function drawPillar(wx, rate, persp){
+  const sx = wx - camX*rate + W/2 - 0; // screen x of pillar center (world origin centered)
+  const x = sx - (WORLD/2)*rate + W/2 - W/2; // keep simple: recompute below
+  const px = (wx - WORLD/2) - camX*rate + W/2;
+  if(px < -260 || px > W+260) return;
+  const top=H*.055, bot=H*WALL_H, h=bot-top, w=54;
+  // side face width from perspective: wider when pillar is off-center, side flips across center
+  const rel=(px-W/2)/(W/2);                 // -1..1
+  const sideW = persp ? Math.min(46, Math.abs(rel)*52) : 0;
+  const sideDir = rel>0 ? 1 : -1;           // side face appears on the side facing center... camera sees inner side
+  // front face
+  const fg=ctx.createLinearGradient(px-w/2,0,px+w/2,0);
+  fg.addColorStop(0,'#8a5527'); fg.addColorStop(.5,'#a56c36'); fg.addColorStop(1,'#7c4a20');
+  ctx.fillStyle=fg; ctx.fillRect(px-w/2, top, w, h);
+  // side face (parallelogram leaning toward vanishing center)
+  if(sideW>1){
+    const sx0 = sideDir>0 ? px+w/2 : px-w/2;
+    const sx1 = sx0 + sideDir*sideW;
+    const lean = sideDir*sideW*.35;
+    ctx.fillStyle = sideDir>0 ? '#6e3f1a' : '#7c4a20';
+    ctx.beginPath();
+    ctx.moveTo(sx0, top); ctx.lineTo(sx1, top+lean); ctx.lineTo(sx1, bot+lean*.4); ctx.lineTo(sx0, bot);
+    ctx.closePath(); ctx.fill();
+  }
+  // capital + base
+  ctx.fillStyle='#5f3714'; ctx.fillRect(px-w/2-4, top, w+8, 10); ctx.fillRect(px-w/2-4, bot-12, w+8, 12);
+}
+function drawDoor(wx, rate, persp){
+  const px = (wx - WORLD/2) - camX*rate + W/2;
+  if(px < -340 || px > W+340) return;
+  const top=H*.16, bot=H*WALL_H, h=bot-top, w=150;
+  const rel=(px-W/2)/(W/2);
+  const sideW = persp ? Math.min(34, Math.abs(rel)*40) : 0;
+  const sideDir = rel>0 ? 1 : -1;
+  // frame
+  ctx.fillStyle='#6e421c'; ctx.fillRect(px-w/2-10, top-10, w+20, h+10);
+  // door panel (shoji-ish)
+  ctx.fillStyle='#f3e7cf'; ctx.fillRect(px-w/2, top, w, h);
+  ctx.strokeStyle='rgba(122,74,34,.55)'; ctx.lineWidth=2;
+  for(let i=1;i<4;i++){ ctx.beginPath(); ctx.moveTo(px-w/2+w*i/4, top); ctx.lineTo(px-w/2+w*i/4, bot); ctx.stroke(); }
+  for(let i=1;i<5;i++){ ctx.beginPath(); ctx.moveTo(px-w/2, top+h*i/5); ctx.lineTo(px+w/2, top+h*i/5); ctx.stroke(); }
+  // side jamb with perspective
+  if(sideW>1){
+    const sx0 = sideDir>0 ? px+w/2+10 : px-w/2-10;
+    const sx1 = sx0 + sideDir*sideW;
+    ctx.fillStyle='#59340f';
+    ctx.beginPath();
+    ctx.moveTo(sx0, top-10); ctx.lineTo(sx1, top-10+sideDir*sideW*.3); ctx.lineTo(sx1, bot+sideDir*sideW*.12); ctx.lineTo(sx0, bot);
+    ctx.closePath(); ctx.fill();
+  }
+}
+function frame(now){
+  if(auto && !dragging){ camTarget = Math.sin((now-t0)/5200)* (WORLD/2 - W*.8); }
+  camTarget = Math.max(-(WORLD/2-W*.6), Math.min(WORLD/2-W*.6, camTarget));
+  camX += (camTarget-camX)*.07;
+  ctx.clearRect(0,0,W,H);
+  const persp = mode==='25';
+  const rWall = persp? .55 : 1, rMid = persp? .85 : 1, rFloor = persp? 1.25 : 1;
+  drawWall(rWall);
+  drawFloor(rFloor, persp);
+  for(let wx=PILLAR_GAP*.5; wx<WORLD; wx+=PILLAR_GAP){ drawDoor(wx+PILLAR_GAP*.5, rMid, persp); }
+  for(let wx=0; wx<=WORLD; wx+=PILLAR_GAP){ drawPillar(wx, rMid, persp); }
+  if(persp){
+    // foreground vignette pillars passing close to camera (fast, dark, blurred edges)
+    const fgap=980, foff=-((camX*1.7)%fgap);
+    ctx.fillStyle='rgba(46,26,10,.88)';
+    for(let x=foff-fgap; x<W+fgap; x+=fgap){ ctx.fillRect(x, 0, 46, H); }
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body></html>
