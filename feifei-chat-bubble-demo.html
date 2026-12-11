@@ -182,12 +182,7 @@ function addBubble(text, who){
   b.className = 'bubble ' + who;
   if (who==='feifei') b.innerHTML = pawSVG();
   const s = document.createElement('span'); s.textContent = text; b.appendChild(s);
-  if (who==='player'){
-    playerZone.appendChild(b);
-    while (playerZone.children.length > 2) playerZone.removeChild(playerZone.firstChild);
-    setTimeout(()=>{ b.classList.add('rising'); setTimeout(()=>b.remove(), 1150); }, 2600);
-    return b;
-  }
+  // A版 (2026-12-11 23:06 user chose): player and Feifei bubbles stack in one column above her head
   clearTimeout(fadeTimer);
   stack.appendChild(b);
   while (stack.children.length > MAX_VISIBLE){
