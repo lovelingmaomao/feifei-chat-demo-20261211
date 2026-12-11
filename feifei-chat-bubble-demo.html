@@ -19,8 +19,8 @@
             color:#26221e; word-break:break-word; box-shadow:0 3px 8px rgba(50,30,10,.25);
             animation:pop .28s cubic-bezier(.34,1.56,.64,1) both; transition:opacity .6s ease, transform .6s ease; }
   /* player bubble pops from below (viewer side) */
-  #playerZone { position:absolute; left:50%; bottom:96px; transform:translateX(-50%); width:min(78vw,520px);
-                display:flex; flex-direction:column; align-items:center; gap:6px; pointer-events:none; z-index:5; }
+  #playerZone { position:absolute; left:16px; bottom:96px; width:min(44vw,420px);
+                display:flex; flex-direction:column; align-items:flex-start; gap:6px; pointer-events:none; z-index:5; }
   .bubble.player { background:#ffd94d; animation:popUp .3s cubic-bezier(.34,1.56,.64,1) both; }
   .bubble.player::before { content:""; position:absolute; left:50%; bottom:-6px; transform:translateX(-50%);
             border:7px solid transparent; border-top-color:#ffd94d; border-bottom:0; }
@@ -76,7 +76,7 @@
   body.typing #feifeiWrap { height:88px; bottom:40px; left:auto; right:16px; transform:none; z-index:2; }
   body.typing #inputBar { bottom:8px; z-index:6; }
   body.typing #stack { left:12px; transform:none; align-items:flex-start; top:6px; width:62vw; }
-  body.typing #playerZone { left:12px; transform:none; align-items:flex-start; bottom:64px; width:62vw; }
+  body.typing #playerZone { left:12px; align-items:flex-start; bottom:64px; width:min(44vw,420px); }
   body.typing .bubble { font-size:13px; padding:6px 10px; }
   body.typing #hint { display:none; }
   .logRow { max-width:88%; padding:7px 11px; border-radius:14px; font-size:14px; line-height:1.45; color:#26221e; word-break:break-word; }
