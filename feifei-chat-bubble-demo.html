@@ -50,9 +50,12 @@
   #counter.full { color:#c0392b; font-weight:bold; }
   #hint { position:absolute; top:8px; left:50%; transform:translateX(-50%); color:#fff8ea; font-size:12px; z-index:7;
           background:rgba(40,25,12,.55); padding:5px 12px; border-radius:14px; white-space:nowrap; }
-  /* fullscreen chat page (typing + history); scene stays the stage for bubbles */
-  #chatPage { position:absolute; inset:0; background:#fdf6e9; display:none; flex-direction:column; z-index:8; }
-  #chatPage.open { display:flex; }
+  /* history panel: slides in from the LEFT like 星布谷地 (2026-12-12 user decision, supersedes fullscreen page) */
+  #chatPage { position:absolute; left:0; top:0; bottom:0; width:min(62vw,430px); background:#fdf6e9;
+              display:flex; flex-direction:column; z-index:8; transform:translateX(-106%);
+              transition:transform .32s ease; box-shadow:6px 0 24px rgba(40,25,10,.35);
+              border-radius:0 18px 18px 0; }
+  #chatPage.open { transform:translateX(0); }
   #chatHead { padding:12px 16px 8px; display:flex; align-items:center; gap:10px; border-bottom:1px solid #eadfc8; }
   #chatHead img { width:34px; height:34px; border-radius:50%; object-fit:cover; object-position:top; background:#fff; }
   #chatHead .name { font-size:16px; font-weight:bold; color:#4a3a20; flex:1; }
@@ -281,7 +284,7 @@ function send(){
   if (!t) return;
   input.value = '';
   counter.textContent = '0/50'; counter.classList.remove('full');
-  if (chatPage.classList.contains('open')) closeChat();
+  // panel stays open while chatting from it (星布谷地 style); replies play in the scene + log
   setTimeout(()=> sendText(t), 380); // let the viewport restore after keyboard closes so bubbles don't clip
 }
 document.getElementById('sendBtn').addEventListener('click', send);
@@ -301,13 +304,15 @@ function clearBubbles(){
   playerZone.innerHTML = '';
 }
 function openChat(){
-  // records page only; typing happens in the scene with a blurred background
+  // left history panel (星布谷地 style): log + input at panel bottom; scene stays visible on the right
   clearBubbles();
+  panelSlot.appendChild(inputBar);
   chatPage.classList.add('open');
   const log = document.getElementById('histLog'); log.scrollTop = log.scrollHeight;
 }
 function closeChat(){
   chatPage.classList.remove('open');
+  scene.appendChild(inputBar);
 }
 document.getElementById('histBtn').addEventListener('click', openChat);
 document.getElementById('chatClose').addEventListener('click', closeChat);
