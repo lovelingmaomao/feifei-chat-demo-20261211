@@ -7,7 +7,7 @@
   html,body { margin:0; height:100%; background:#241a12; overflow:hidden; font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif; }
   #scene { position:relative; width:100%; height:100dvh; overflow:hidden; touch-action:none; }
   .layer { position:absolute; top:-4%; left:-15%; width:130%; height:108%; object-fit:cover; will-change:transform; pointer-events:none; }
-  #lBg { z-index:0; } #lFu { z-index:2; } #lFg { z-index:4; }
+  #lFloor { top:auto; bottom:-4%; height:41.6%; object-fit:cover; object-position:bottom; }
   #charWrap { position:absolute; left:50%; bottom:12%; height:52%; transform:translateX(-50%); transform-origin:50% 100%; will-change:transform; z-index:3; }
   #shadow { position:absolute; left:50%; bottom:-4%; width:64%; height:5%; transform:translateX(-50%);
             background:radial-gradient(ellipse at center, rgba(40,22,8,.38), rgba(40,22,8,0) 70%); border-radius:50%; }
@@ -23,6 +23,7 @@
 <body>
 <div id="scene">
   <img class="layer" id="lBg" src="layer-bg.jpg" alt="">
+  <img class="layer" id="lFloor" src="layer-floor.png" alt="">
   <img class="layer" id="lFu" src="layer-furniture.png" alt="">
   <div id="charWrap"><div id="shadow"></div><img id="char" src="kohaku-front.png" alt=""></div>
   <img class="layer" id="lFg" src="layer-foreground.png" alt="">
@@ -37,7 +38,7 @@
   </div>
 </div>
 <script>
-const lBg=document.getElementById('lBg'), lFu=document.getElementById('lFu'), lFg=document.getElementById('lFg'),
+const lBg=document.getElementById('lBg'), lFloor=document.getElementById('lFloor'), lFu=document.getElementById('lFu'), lFg=document.getElementById('lFg'),
       charWrap=document.getElementById('charWrap'), charImg=document.getElementById('char'), bubble=document.getElementById('bubble');
 let mode='25', cam=0, camTarget=0, auto=true, t0=performance.now();
 let depth=0, depthTarget=0, charX=0, charTargetX=0;
@@ -59,14 +60,18 @@ function frame(now){
   cam += (camTarget-cam)*.06;
   depth += (depthTarget-depth)*.05; charX += (charTargetX-charX)*.04;
   const p = mode==='25', W=innerWidth;
-  const rBg=p?.045:.11, rFu=p?.085:.11, rCh=p?.105:.11, rFg=p?.16:.11; // fraction of screen width at full pan
-  lBg.style.transform=`translateX(${cam*-rBg*W}px)`;
-  lFu.style.transform=`translateX(${cam*-rFu*W}px)`;
+  // wall slowest; floor + furniture locked together (furniture rests on floor, must not slide);
+  // character rate follows its depth; foreground fastest.
+  const rWall=p?.04:.11, rFloor=p?.085:.11, rFg=p?.16:.11;
+  const rCh = p ? (.085 - depth*.025) : .11;
+  lBg.style.transform=`translateX(${cam*-rWall*W}px)`;
+  lFloor.style.transform=`translateX(${cam*-rFloor*W}px)`;
+  lFu.style.transform=`translateX(${cam*-rFloor*W}px)`;
   lFg.style.transform=`translateX(${cam*-rFg*W}px)`;
   const scale=1-depth*.38, bottomPct=12+depth*19;
   charWrap.style.bottom=bottomPct+'%';
   charWrap.style.transform=`translate(calc(-50% + ${charX+cam*-rCh*W}px), 0) scale(${scale})`;
-  charWrap.style.zIndex = depth>.5? 1:3; // far: behind furniture (z2); near: in front of furniture, behind foreground (z4)
+  charWrap.style.zIndex = depth>.5? 2:3;
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
