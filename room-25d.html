@@ -1,21 +1,11 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>客房 2.5D（镜头横移）</title>
+<title>客房 2.5D（地板形变）</title>
 <style>
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body { margin:0; height:100%; background:#241a12; overflow:hidden; font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif; }
-  #scene { position:relative; width:100%; height:100dvh; overflow:hidden; touch-action:none; }
-  .layer { position:absolute; top:-4%; left:-15%; width:130%; height:108%; object-fit:cover; will-change:transform; pointer-events:none; }
-  #edgeL, #edgeR { position:absolute; top:0; width:9%; height:100%; z-index:4; pointer-events:none; will-change:transform;
-                   background:linear-gradient(to right, rgba(48,27,10,.95), rgba(48,27,10,.6) 55%, rgba(48,27,10,0)); }
-  #edgeR { right:0; background:linear-gradient(to left, rgba(48,27,10,.95), rgba(48,27,10,.6) 55%, rgba(48,27,10,0)); }
-  #edgeL { left:0; }
-  #charWrap { position:absolute; left:50%; bottom:12%; height:52%; transform:translateX(-50%); transform-origin:50% 100%; will-change:transform; z-index:3; }
-  #shadow { position:absolute; left:50%; bottom:-4%; width:64%; height:5%; transform:translateX(-50%);
-            background:radial-gradient(ellipse at center, rgba(40,22,8,.38), rgba(40,22,8,0) 70%); border-radius:50%; }
-  #char { height:100%; width:auto; display:block; filter:drop-shadow(0 6px 10px rgba(60,30,10,.30)); animation:bob 2.6s ease-in-out infinite; }
-  @keyframes bob { 0%,100%{ transform:translateY(0);} 50%{ transform:translateY(-7px);} }
+  #cv { position:absolute; inset:0; width:100%; height:100dvh; display:block; touch-action:none; }
   #bubble { position:absolute; top:16px; left:50%; transform:translateX(-50%); background:#fffdf4; color:#26221e;
             padding:8px 16px; border-radius:16px; font-size:15px; box-shadow:0 3px 8px rgba(50,30,10,.25); z-index:5; white-space:nowrap; }
   #bar { position:absolute; bottom:14px; left:50%; transform:translateX(-50%); display:flex; gap:8px; z-index:6; flex-wrap:wrap; justify-content:center; }
@@ -24,36 +14,37 @@
   #hint { position:absolute; top:10px; right:12px; color:#fff8ea; font-size:12px; text-shadow:0 1px 3px rgba(0,0,0,.6); z-index:6; }
 </style></head>
 <body>
-<div id="scene">
-  <img class="layer" id="lScene" src="layer-scenery.jpg" alt="">
-  <img class="layer" id="lRoom" src="layer-room.png" alt="">
-  <img class="layer" id="lFu" src="layer-furniture.png" alt="">
-  <div id="charWrap"><div id="shadow"></div><img id="char" src="kohaku-front.png" alt=""></div>
-  <img class="layer" id="lFg" src="layer-foreground.png" alt="">
-  <div id="edgeL"></div><div id="edgeR"></div>
-  <div id="bubble">窓の外の景色も、ゆっくり動くよ！</div>
-  <div id="hint">左右拖动 = 镜头横移</div>
-  <div id="bar">
-    <button id="b2d">普通 2D</button>
-    <button id="b25" class="on">轻档 2.5D</button>
-    <button id="bNear">近处走</button>
-    <button id="bFar">远处走</button>
-    <button id="bPan" class="on">自动横移</button>
-  </div>
+<canvas id="cv"></canvas>
+<div id="bubble">床も机も、床と一緒に動くよ！</div>
+<div id="hint">左右拖动 = 镜头横移</div>
+<div id="bar">
+  <button id="b2d">普通 2D</button>
+  <button id="b25" class="on">轻档 2.5D</button>
+  <button id="bNear">近处走</button>
+  <button id="bFar">远处走</button>
+  <button id="bPan" class="on">自动横移</button>
 </div>
 <script>
-const lScene=document.getElementById('lScene'), lRoom=document.getElementById('lRoom'),
-      lFu=document.getElementById('lFu'), lFg=document.getElementById('lFg'),
-      edgeL=document.getElementById('edgeL'), edgeR=document.getElementById('edgeR'),
-      charWrap=document.getElementById('charWrap'), charImg=document.getElementById('char'), bubble=document.getElementById('bubble');
+const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+let W=0,H=0,DPR=1;
+function resize(){ DPR=Math.min(devicePixelRatio||1,2); W=innerWidth; H=innerHeight; cv.width=W*DPR; cv.height=H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0); }
+addEventListener('resize', resize); resize();
+
+const imgScenery=new Image(); imgScenery.src='layer-scenery.jpg';
+const imgWall=new Image(); imgWall.src='layer-wall.png';       // walls+windows (panes transparent), cropped to floor line
+const imgFloor=new Image(); imgFloor.src='layer-floor-src.jpg'; // tatami floor strip source
+const imgFu=new Image(); imgFu.src='layer-furniture.png';
+const imgFg=new Image(); imgFg.src='layer-foreground.png';
+const imgChar=new Image(); imgChar.src='kohaku-front.png';
+
 let mode='25', cam=0, camTarget=0, auto=true, t0=performance.now();
 let depth=0, depthTarget=0, charX=0, charTargetX=0;
 let dragging=false, lastX=0;
-const scene=document.getElementById('scene');
-scene.addEventListener('pointerdown', e=>{ dragging=true; lastX=e.clientX; auto=false; sync(); });
+cv.addEventListener('pointerdown', e=>{ dragging=true; lastX=e.clientX; auto=false; sync(); });
 addEventListener('pointermove', e=>{ if(!dragging) return; camTarget -= (e.clientX-lastX)/innerWidth*2.4; camTarget=Math.max(-1,Math.min(1,camTarget)); lastX=e.clientX; });
 addEventListener('pointerup', ()=> dragging=false);
-function walk(dir){ charTargetX=dir*innerWidth*.24; charImg.style.transform=dir<0?'scaleX(-1)':''; }
+const bubble=document.getElementById('bubble');
+function walk(dir){ charTargetX=dir*innerWidth*.24; }
 document.getElementById('bNear').onclick=()=>{ depthTarget=0; walk(Math.random()<.5?-1:1); bubble.textContent='近くの床を歩いてるよ！'; };
 document.getElementById('bFar').onclick=()=>{ depthTarget=1; walk(Math.random()<.5?-1:1); bubble.textContent='奥の窓の近くまで行くね！'; };
 const b2d=document.getElementById('b2d'), b25=document.getElementById('b25'), bPan=document.getElementById('bPan');
@@ -61,26 +52,80 @@ function sync(){ b2d.classList.toggle('on',mode==='2d'); b25.classList.toggle('o
 b2d.onclick=()=>{ mode='2d'; sync(); };
 b25.onclick=()=>{ mode='25'; sync(); };
 bPan.onclick=()=>{ auto=!auto; sync(); };
+
+// Scene geometry: room image aspect 1800x826. Draw room scaled to cover height, wider than screen.
+function roomGeom(){
+  const scale = (H*1.08)/826;
+  const rw = 1800*scale, rh = 826*scale;
+  return { rw, rh, x0:(W-rw)/2, y0:(H-rh)/2, scale };
+}
+const FLOOR_TOP = 0.655; // fraction of room height where floor begins
+function floorShiftAt(t, p){
+  // t: 0 = far edge (wall base), 1 = near edge (screen bottom). Near moves faster.
+  const far = p? .04 : .11, near = p? .20 : .11;
+  return cam * (far + (near-far)*t) * W;
+}
+function drawFloor(g, p){
+  const floorTopY = g.y0 + g.rh*FLOOR_TOP;
+  const floorH = (g.y0+g.rh) - floorTopY;
+  const srcW = imgFloor.width, srcH = imgFloor.height;
+  const strips = 46;
+  for(let i=0;i<strips;i++){
+    const t = i/strips;
+    const y = floorTopY + t*floorH;
+    const stripH = floorH/strips + 1.5;
+    // perspective: source compresses near far edge
+    const srcY = Math.pow(t, p?1.55:1) * srcH;
+    const srcStripH = Math.max(1, (Math.pow((i+1)/strips, p?1.55:1)-Math.pow(t, p?1.55:1))*srcH);
+    const shift = floorShiftAt(t, p);
+    const xScale = p? (1 + t*.30) : 1; // near edge spreads wider
+    const dw = g.rw * xScale;
+    const dx = g.x0 - (dw-g.rw)/2 - shift;
+    ctx.drawImage(imgFloor, 0, srcY, srcW, srcStripH, dx, y, dw, stripH);
+  }
+}
 function frame(now){
   if(auto && !dragging){ camTarget = Math.sin((now-t0)/4200)*.92; }
   cam += (camTarget-cam)*.06;
   depth += (depthTarget-depth)*.05; charX += (charTargetX-charX)*.04;
-  const p = mode==='25', W=innerWidth;
-  // True layers, far to near: scenery (slowest) -> room+furniture -> character -> foreground lamps -> edge frames.
-  const rScene=p?.03:.11, rRoom=p?.085:.11, rFg=p?.24:.11, rEdge=p?.3:.11;
-  const rCh = p ? (.085 - depth*.02) : .11;
-  const dolly = p? 1+Math.abs(cam)*.015 : 1;
-  lScene.style.transform=`translateX(${cam*-rScene*W}px) scale(1.05)`;
-  const roomT=`translateX(${cam*-rRoom*W}px) scale(${dolly})`;
-  lRoom.style.transform=roomT;
-  lFu.style.transform=roomT;
-  lFg.style.transform=`translateX(${cam*-rFg*W}px) scale(${p?1.12:1})`;
-  edgeL.style.transform=`translateX(${cam*-rEdge*W*.5}px)`;
-  edgeR.style.transform=`translateX(${cam*-rEdge*W*.5}px)`;
-  const scale=1-depth*.42, bottomPct=12+depth*20;
-  charWrap.style.bottom=bottomPct+'%';
-  charWrap.style.transform=`translate(calc(-50% + ${charX+cam*-rCh*W}px), 0) scale(${scale})`;
-  charWrap.style.zIndex = depth>.5? 2:3;
+  const p = mode==='25';
+  const g = roomGeom();
+  ctx.clearRect(0,0,W,H);
+  // 1) scenery (slowest), drawn behind window area, oversized
+  const scShift = cam * (p? .015 : .11) * W;
+  ctx.drawImage(imgScenery, g.x0 - scShift - g.rw*.05, g.y0 - g.rh*.02, g.rw*1.1, g.rh*1.05);
+  // 2) floor (deforming plane) — drawn before wall so wall base overlaps its far edge
+  drawFloor(g, p);
+  // 3) wall layer locked to floor's FAR edge rate -> no seam at wall base
+  const wallShift = floorShiftAt(0, p);
+  ctx.drawImage(imgWall, g.x0 - wallShift, g.y0, g.rw, g.rh*0.71);
+  // 4) furniture locked to floor at its contact depth (t~0.5): moves WITH the floor under it
+  const fuShift = floorShiftAt(.5, p);
+  ctx.drawImage(imgFu, g.x0 - fuShift, g.y0, g.rw, g.rh);
+  // 5) character: feet locked to floor at its depth
+  const charT = .92 - depth*.55; // near: t .92, far: t .37
+  const chShift = floorShiftAt(charT, p);
+  const chH = H*.52*(1-depth*.42);
+  const chW = chH * (imgChar.width/imgChar.height || .8);
+  const floorTopY = g.y0 + g.rh*FLOOR_TOP;
+  const feetY = floorTopY + charT*((g.y0+g.rh)-floorTopY);
+  const bob = Math.sin(now/420)*4;
+  // contact shadow
+  ctx.fillStyle='rgba(40,22,8,.30)';
+  ctx.beginPath(); ctx.ellipse(W/2+charX-chShift, feetY+4, chW*.34, chH*.035, 0, 0, Math.PI*2); ctx.fill();
+  ctx.drawImage(imgChar, W/2+charX-chShift-chW/2, feetY-chH+bob, chW, chH);
+  // 6) foreground lamps + floor front (fastest)
+  const fgShift = cam * (p? .26 : .11) * W;
+  const fgScale = p? 1.12 : 1;
+  ctx.drawImage(imgFg, g.x0 - fgShift - g.rw*(fgScale-1)/2, g.y0 - g.rh*(fgScale-1)/2, g.rw*fgScale, g.rh*fgScale);
+  // 7) edge door frames
+  const eShift = cam * (p? .16 : .11) * W;
+  const eg = ctx.createLinearGradient(0,0,W*.09,0);
+  eg.addColorStop(0,'rgba(48,27,10,.95)'); eg.addColorStop(.55,'rgba(48,27,10,.6)'); eg.addColorStop(1,'rgba(48,27,10,0)');
+  ctx.fillStyle=eg; ctx.fillRect(-eShift*.4, 0, W*.09, H);
+  const eg2 = ctx.createLinearGradient(W,0,W*.91,0);
+  eg2.addColorStop(0,'rgba(48,27,10,.95)'); eg2.addColorStop(.55,'rgba(48,27,10,.6)'); eg2.addColorStop(1,'rgba(48,27,10,0)');
+  ctx.fillStyle=eg2; ctx.fillRect(W*.91-eShift*.4, 0, W*.09, H);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
