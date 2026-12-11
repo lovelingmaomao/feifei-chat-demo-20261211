@@ -7,7 +7,10 @@
   html,body { margin:0; height:100%; background:#241a12; overflow:hidden; font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif; }
   #scene { position:relative; width:100%; height:100dvh; overflow:hidden; touch-action:none; }
   .layer { position:absolute; top:-4%; left:-15%; width:130%; height:108%; object-fit:cover; will-change:transform; pointer-events:none; }
-  #lFloor { top:auto; bottom:-4%; height:41.6%; object-fit:cover; object-position:bottom; }
+  #edgeL, #edgeR { position:absolute; top:0; width:7%; height:100%; z-index:4; pointer-events:none; will-change:transform;
+                   background:linear-gradient(to right, rgba(52,30,12,.92), rgba(52,30,12,.55) 55%, rgba(52,30,12,0)); }
+  #edgeR { right:0; background:linear-gradient(to left, rgba(52,30,12,.92), rgba(52,30,12,.55) 55%, rgba(52,30,12,0)); }
+  #edgeL { left:0; }
   #charWrap { position:absolute; left:50%; bottom:12%; height:52%; transform:translateX(-50%); transform-origin:50% 100%; will-change:transform; z-index:3; }
   #shadow { position:absolute; left:50%; bottom:-4%; width:64%; height:5%; transform:translateX(-50%);
             background:radial-gradient(ellipse at center, rgba(40,22,8,.38), rgba(40,22,8,0) 70%); border-radius:50%; }
@@ -23,10 +26,10 @@
 <body>
 <div id="scene">
   <img class="layer" id="lBg" src="layer-bg.jpg" alt="">
-  <img class="layer" id="lFloor" src="layer-floor.png" alt="">
   <img class="layer" id="lFu" src="layer-furniture.png" alt="">
   <div id="charWrap"><div id="shadow"></div><img id="char" src="kohaku-front.png" alt=""></div>
   <img class="layer" id="lFg" src="layer-foreground.png" alt="">
+  <div id="edgeL"></div><div id="edgeR"></div>
   <div id="bubble">カメラを左右に動かしてみて！</div>
   <div id="hint">左右拖动 = 镜头横移</div>
   <div id="bar">
@@ -38,7 +41,8 @@
   </div>
 </div>
 <script>
-const lBg=document.getElementById('lBg'), lFloor=document.getElementById('lFloor'), lFu=document.getElementById('lFu'), lFg=document.getElementById('lFg'),
+const lBg=document.getElementById('lBg'), lFu=document.getElementById('lFu'), lFg=document.getElementById('lFg'),
+      edgeL=document.getElementById('edgeL'), edgeR=document.getElementById('edgeR'),
       charWrap=document.getElementById('charWrap'), charImg=document.getElementById('char'), bubble=document.getElementById('bubble');
 let mode='25', cam=0, camTarget=0, auto=true, t0=performance.now();
 let depth=0, depthTarget=0, charX=0, charTargetX=0;
@@ -60,14 +64,15 @@ function frame(now){
   cam += (camTarget-cam)*.06;
   depth += (depthTarget-depth)*.05; charX += (charTargetX-charX)*.04;
   const p = mode==='25', W=innerWidth;
-  // wall slowest; floor + furniture locked together (furniture rests on floor, must not slide);
-  // character rate follows its depth; foreground fastest.
-  const rWall=p?.04:.11, rFloor=p?.085:.11, rFg=p?.16:.11;
-  const rCh = p ? (.085 - depth*.025) : .11;
-  lBg.style.transform=`translateX(${cam*-rWall*W}px)`;
-  lFloor.style.transform=`translateX(${cam*-rFloor*W}px)`;
-  lFu.style.transform=`translateX(${cam*-rFloor*W}px)`;
+  // Room (wall+floor+furniture) moves as ONE piece: no seams, no sliding.
+  // Depth comes from foreground lamps/floor-front + screen-edge door frames + character depth.
+  const rRoom=p?.085:.11, rFg=p?.16:.11, rEdge=p?.22:.11;
+  const rCh = p ? (.085 - depth*.02) : .11;
+  lBg.style.transform=`translateX(${cam*-rRoom*W}px)`;
+  lFu.style.transform=`translateX(${cam*-rRoom*W}px)`;
   lFg.style.transform=`translateX(${cam*-rFg*W}px)`;
+  edgeL.style.transform=`translateX(${cam*-rEdge*W*.4}px)`;
+  edgeR.style.transform=`translateX(${cam*-rEdge*W*.4}px)`;
   const scale=1-depth*.38, bottomPct=12+depth*19;
   charWrap.style.bottom=bottomPct+'%';
   charWrap.style.transform=`translate(calc(-50% + ${charX+cam*-rCh*W}px), 0) scale(${scale})`;
