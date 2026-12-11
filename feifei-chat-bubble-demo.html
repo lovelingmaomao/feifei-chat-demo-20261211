@@ -73,11 +73,11 @@
   }
   /* typing: background blurs; compact layout keeps character + bubbles readable above the keyboard */
   body.typing #bg { filter:blur(12px) brightness(1.06); transform:scale(1.06); }
-  body.typing #feifeiWrap { height:84px; bottom:60px; left:auto; right:16px; transform:none; }
+  body.typing #feifeiWrap { height:88px; bottom:40px; left:auto; right:16px; transform:none; z-index:2; }
+  body.typing #inputBar { bottom:8px; z-index:6; }
   body.typing #stack { left:12px; transform:none; align-items:flex-start; top:6px; width:62vw; }
   body.typing #playerZone { left:12px; transform:none; align-items:flex-start; bottom:64px; width:62vw; }
   body.typing .bubble { font-size:13px; padding:6px 10px; }
-  body.typing #inputBar { bottom:8px; }
   body.typing #hint { display:none; }
   .logRow { max-width:88%; padding:7px 11px; border-radius:14px; font-size:14px; line-height:1.45; color:#26221e; word-break:break-word; }
   .logRow.feifei { background:#fff; align-self:flex-start; box-shadow:0 1px 4px rgba(60,40,15,.12); }
